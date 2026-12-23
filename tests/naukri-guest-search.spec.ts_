@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+import { SearchResultsPage } from '../pages/SearchResultsPage';
+
+// Direct filtered search URL (guest / no-login flow)
+const FILTERED_SEARCH_URL =
+  'https://www.naukri.com/software-testing-jobs?k=software%20testing&nignbevent_src=jobsearchDeskGNB&experience=4&functionAreaIdGid=5&glbl_qcrc=1027&jobAge=1';
+
+// Expected query params from FILTERED_SEARCH_URL:
+//   k=software testing       -> Search keyword
+//   experience=4             -> Experience: 4 years
+//   functionAreaIdGid=5      -> Department: Engineering - Software & QA
+//   glbl_qcrc=1027           -> Role category: Quality Assurance and Testing
+//   jobAge=1                 -> Freshness: Last 1 day
+const EXPECTED_QUERY_PARAMS: Record<string, string> = {
+  k: 'software testing',
+  experience: '4',
+  functionAreaIdGid: '5',
+  glbl_qcrc: '1027',
+  jobAge: '1',
+};
+
+// Hold on the filtered results screen before closing (set to 2, 5, or 10 minutes as needed)
+const POST_FILTER_WAIT_MS = 1 * 60 * 1000;
+
+test.describe('Naukri.com Guest Search (No Login)', () => {
+  test('should open filtered software testing jobs without login, verify top 5 results, and hold on screen', async ({
+    page,
+  }) => {
+    test.setTimeout(POST_FILTER_WAIT_MS + 3 * 60 * 1000);
+
+    const resultsPage = new SearchResultsPage(page);
+
+    await test.step('1. Open filtered search URL without logging in', async () => {
+      await page.goto(FILTERED_SEARCH_URL, { waitUntil: 'domcontentloaded' });
+      await resultsPage.waitForResultsLoad();
+      console.log(`[PASS] Guest search results loaded: ${page.url()}`);
+    });
+
+    await test.step('2. Verify filter query params, total count, and top 5 jobs', async () => {
+      const currentUrl = new URL(page.url());
+
+      for (const [param, expectedValue] of Object.entries(EXPECTED_QUERY_PARAMS)) {
+        const actualValue = currentUrl.searchParams.get(param);
+        expect
+          .soft(actualValue, `Expected query param "${param}" to be "${expectedValue}"`)
+          .toBe(expectedValue);
+      }
+
+      const totalCountText = await resultsPage.getTotalJobsCount();
+      const topJobs = await resultsPage.getTopJobs(5);
+
+      console.log('\n========================================');
+      console.log(`Total Matching Jobs: ${totalCountText}`);
+      console.log('Top 5 Results:');
+      if (topJobs.length === 0) {
+        console.log('  No matching job cards found.');
+      } else {
+        for (const job of topJobs) {
+          console.log(`  ${job.rank}. ${job.title} — ${job.company}`);
+        }
+      }
+      console.log('========================================\n');
+
+      await test.info().attach('guest-matching-jobs-summary', {
+        body: JSON.stringify({ totalCountText, topJobs, url: page.url() }, null, 2),
+        contentType: 'application/json',
+      });
+
+      expect(topJobs.length, 'Expected at least 1 matching job card').toBeGreaterThan(0);
+    });
+
+    await test.step('3. Hold on filtered results screen', async () => {
+      const waitMinutes = POST_FILTER_WAIT_MS / 60_000;
+      console.log(`[INFO] Waiting on filtered results screen for ${waitMinutes} minutes...`);
+      await page.waitForTimeout(POST_FILTER_WAIT_MS);
+      console.log(`[INFO] Completed ${waitMinutes}-minute wait.`);
+    });
+  });
+});

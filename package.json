@@ -1,0 +1,21 @@
+{
+  "name": "naukri-playwright-automation",
+  "version": "1.0.0",
+  "description": "End-to-end Playwright UI automation for Naukri.com login, job search, and multi-select filtering.",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7"
+  }
+}
